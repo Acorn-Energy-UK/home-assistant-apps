@@ -1,0 +1,15 @@
+name: Acorn Energy Setup
+slug: acorn_setup
+version: "0.3.0"
+description: Check heating, cooling and hot water compatibility and observe room temperatures locally.
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+init: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:leaf
+homeassistant_api: true
+stage: experimental
+options: {}
+schema: {}
