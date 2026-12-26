@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acorn Energy · Home setup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ef;color:#153f36;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:24px}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,nav{justify-content:space-between}header{font-size:20px;font-weight:700}small{color:#547268;display:block;overflow-wrap:anywhere;font-size:13px}article{background:#113d34;color:white;padding:28px;border-radius:22px;margin:24px 0}article small{color:#c5edab;letter-spacing:2px}h1{font:normal clamp(30px,5vw,45px)/1.1 Georgia;margin:14px 0}button,input,select{font:inherit;padding:10px;border:1px solid #c7d5cd;border-radius:10px;color:inherit;background:white;max-width:100%}button{cursor:pointer;font-weight:600}button:last-child{background:#c3ed98;border-color:transparent}.row,details{padding:16px;background:white;margin:10px 0;border-radius:14px}.name{flex:1 1 205px;min-width:0}label{display:grid;gap:5px;font-size:14px}nav{margin:24px 0}summary{cursor:pointer}#msg{color:#914519}b{overflow-wrap:anywhere}input{min-width:0;width:100%}@media(max-width:550px){main{padding:14px}.row>*{width:100%}}
+
+article{background:linear-gradient(115deg,#113d34,#205749)}article p{max-width:650px;margin-bottom:0}.row{border:1px solid #e1e6df}button:hover{border-color:#44775f}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #699c31}.warn{color:#994004}.tool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.tool button{font-size:14px}.tag{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#477563}article strong{display:inline-block;margin:10px 20px 0 0;color:#c3ed98}nav{position:sticky;bottom:0;background:#f5f6ef;padding:12px 0}#msg{position:sticky;bottom:75px;background:#fff1dd;border-radius:10px}#msg:not(:empty){padding:10px}#msg:empty{display:none}.row label{max-width:100%}@media(max-width:550px){.name{flex-basis:100%}.row label{flex:1 1 110px}.row label[id^=box]{flex-basis:100%}}
+</style><main><header>◒ Acorn Energy <small>HOME ASSISTANT &nbsp; / &nbsp; PILOT</small></header>
+<div id="view">Looking for devices…</div><p role="alert" id="msg"></p><small>Observation only · Your current controls stay in charge. Battery control is excluded.</small></main>
+<script>
+const $=id=>document.getElementById(id),view=$('view'),msg=$('msg')
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const options=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
+let data,p,rows
+function suggest(devices){
+ const key=d=>d.suggest==='Cylinder'?'water':d.suggest+' '+d.name.trim().toLowerCase()
+ return devices.filter(d=>d.suggest&&!d.name.includes(',')&&devices.filter(x=>x.suggest&&key(x)===key(d)).length===1)
+}
+function summary(items){
+ const rooms=new Set(items.filter(x=>x.role!=='Cylinder').flatMap(x=>x.room.split(',').map(s=>s.trim().toLowerCase())))
+ return rooms.size+' rooms · '+items.filter(x=>x.role==='Heating').length+' heating · '+items.filter(x=>x.role==='Cooling').length+' cooling · '+items.filter(x=>x.role==='Cylinder').length+' hot water'
+}
+function stamp(d){return d.quality==='Recent'?'':'<small class="warn">'+esc(d.quality)+' · excluded from samples</small>'}
+
+function page(step,title,copy,body,left,right){
+ msg.textContent='';window.scrollTo(0,0)
+ view.innerHTML='<article><small>'+step+'</small><h1>'+title+'</h1>'+copy+'</article>'+body+'<nav><button id="back">'+left+'</button><button id="next">'+right+'</button></nav>'
+}
+async function load(){
+ try{
+ const r=await fetch('./setup',{cache:'no-store'})
+ if(!r.ok)throw Error()
+ data=await r.json()
+ p=data.profile?structuredClone(data.profile):{items:[],tariff:'Fixed',start:'23:30',end:'05:30',ready:'07:00'}
+ rows=data.devices.filter(d=>!d.reason)
+ data.profile?monitor():map()
+ }catch{view.innerHTML='<h2>Home Assistant unavailable</h2>Check Core and app permissions. <button id="retry">Retry</button>';$('retry').onclick=load}
+}
+function map(){
+ const bad=data.devices.filter(d=>d.reason)
+ const choices=suggest(rows)
+ const dropped=p.items.filter(a=>!rows.some(d=>d.id===a.id))
+ page('01 / 03 &nbsp; EQUIPMENT','Match devices to rooms','<p>Check the room and purpose of each device. For a shared air conditioner, enter both rooms separated by a comma.</p><strong>'+rows.length+' candidates</strong><strong>'+bad.length+' excluded</strong>',
+ (dropped.length?'<p class="warn">Unavailable selections will be removed if you save: '+dropped.map(x=>esc(x.room)).join(', ')+'</p>':'')+
+ '<div class="tool"><b id="total"></b><button id="suggestions">Suggest '+choices.length+' matches</button></div><small>Suggestions use room assignments and operating modes. Check each match and choose the heating type.</small>'+
+ rows.map((d,i)=>{
+ const a=p.items.find(x=>x.id===d.id)||{}
+ return '<div class="row"><div class="name"><div class="tag">'+esc(d.brand)+'</div><b>'+esc(d.name)+'</b> · '+d.now+'°C<small>'+esc(d.id)+'</small>'+stamp(d)+'</div><label>Use for<select id="r'+i+'">'+options(['Skip',...d.roles],a.role)+'</select></label><label id="box'+i+'">Room or cylinder<input maxlength="100" id="n'+i+'" value="'+esc(a.room||d.name)+'"></label><label id="emit'+i+'">Emitter<select id="e'+i+'">'+options(['UFH','Radiator','Air','Other'],a.emitter||'Other')+'</select></label></div>'
+ }).join('')+'<details><summary>'+bad.length+' excluded · See why</summary>'+bad.map(d=>'<p>'+esc(d.id)+'<small>'+esc(d.reason)+'</small></p>').join('')+'</details><p>Missing equipment? Add its integration in Home Assistant, then rescan. Rescanning discards unsaved edits.</p>',data.profile?'Cancel':'Rescan','Continue')
+ function count(){ $('total').textContent=rows.filter((d,i)=>$('r'+i).value!=='Skip').length+' selected' }
+ $('suggestions').onclick=()=>{
+  rows.forEach((d,i)=>{const role=$('r'+i);if(role.value==='Skip'&&choices.includes(d)){role.value=d.suggest;role.onchange()}})
+ }
+ rows.forEach((d,i)=>{let el=$('r'+i);el.onchange=()=>{count();$('box'+i).style.display=el.value==='Skip'?'none':'grid';$('emit'+i).style.display=el.value==='Heating'?'grid':'none'};el.onchange()})
+ $('back').onclick=load
+ $('next').onclick=()=>{
+ p.items=rows.map((d,i)=>({id:d.id,role:$('r'+i).value,room:$('n'+i).value.trim(),emitter:$('e'+i).value})).filter(x=>x.role!=='Skip')
+ const seen=new Set()
+ if(!p.items.length)return msg.textContent='Choose at least one device.'
+ for(const x of p.items)for(const s of x.room.split(',')){
+ let k=x.role+(x.role==='Cylinder'?'':s.trim().toLowerCase())
+ if(!s.trim()||seen.has(k)||(x.role!=='Cooling'&&x.room.includes(',')))return msg.textContent='Check '+x.id+'. Use one cylinder and one device per role per room. Only cooling can be shared.'
+ seen.add(k)}
+ plan()}
+}
+function enginePanel(){
+ const m=data.model
+ if(!m||m.state==='offline')return '<details><summary>Acorn engine unavailable</summary>Local monitoring continues. Check the Acorn forecast sensor in Home Assistant.</details>'
+ const at=t=>esc(new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))
+ let body='<h2>Acorn forecast</h2><p>Issued '+at(m.issued)+' · Gateway '+esc(m.gateway)+' '+esc(m.reason)+'</p>'
+ if(m.care)body+='<p>Acorn Care at '+at(m.care.at)+' · Heating count '+m.care.heat+' · RoomMind count '+m.care.fallback+'</p>'
+ if(m.state!=='current')return body+'<p class="warn">Forecast '+esc(m.state)+'. Projections hidden until the engine updates.</p>'
+ return body+'<small>Forecast temperature / scheduled target at local times. A dash means the engine supplied no value.</small>'+m.series.map(s=>'<div class="row"><b class="name">'+esc(s.label)+'</b>'+(s.points.length?s.points.map(q=>'<div><small>'+at(q.at)+'</small>'+(q.t===null?'–':q.t.toFixed(1)+'°')+' / '+(q.goal===null?'–':q.goal.toFixed(1)+'°')+'</div>').join(''):'<small class="warn">No projection · Check room mapping in Edit setup</small>')+'</div>').join('')+'<h2>Device readings</h2>'
+}
+function plan(){
+ page('02 / 03 &nbsp; ROUTINE','When should home be ready?','These preferences are saved for planning. Your schedules won’t change.','<div class="row"><label>Tariff<select id="tariff">'+options(['Fixed','Off-peak','Dynamic'],p.tariff)+'</select></label>'+['ready','start','end'].map((x,i)=>'<label id="l'+x+'">'+['Ready by','Cheap from','Cheap until'][i]+'<input type="time" id="'+x+'" value="'+p[x]+'"></label>').join('')+'</div>','Back','Review')
+ const ids=data.model?.ids||[]
+ const labels=[...new Set(p.items.filter(x=>x.role!=='Cylinder').flatMap(x=>x.room.split(',').map(s=>s.trim().toLowerCase().replace(/[\s-]+/g,'_'))))]
+ if(ids.length){
+  const box=document.createElement('section')
+  box.innerHTML='<h2>Link to Acorn forecasts</h2><small>Match each room to its engine ID. Leave unmatched rooms on automatic to keep local monitoring.</small>'+labels.map((l,i)=>{
+   const mapped=p.links?.find(a=>a.label===l)?.id||l
+   return '<label class="row">'+esc(l.replaceAll('_',' '))+'<select id="link'+i+'">'+options(['Automatic',...ids],mapped)+'</select></label>'
+  }).join('')
+  $('back').parentNode.before(box)
+ }
+ $('tariff').onchange=()=>{for(const l of ['lstart','lend'])$(l).style.display=$('tariff').value==='Off-peak'?'grid':'none'};$('tariff').onchange()
+ $('back').onclick=map
+ $('next').onclick=()=>{for(const k of ['tariff','ready','start','end'])p[k]=$(k).value
+ if(!p.ready||!p.start||!p.end||(p.tariff==='Off-peak'&&p.start===p.end))return msg.textContent='Check your times.'
+ if(ids.length){
+  const selected=labels.map((label,i)=>({label,id:$('link'+i).value}))
+  const resolved=selected.map(x=>x.id==='Automatic'?x.label:x.id)
+  if(new Set(resolved).size!==resolved.length)return msg.textContent='Each engine room can be used only once.'
+  p.links=selected.filter(x=>x.id!=='Automatic')
+ }else p.links=(p.links||[]).filter(x=>labels.includes(x.label))
+ page('03 / 03 &nbsp; REVIEW','Start observing?','Every five minutes Acorn stores a temperature sample locally for up to seven days. Changing the profile starts a new history.','<h3>'+summary(p.items)+'</h3><p>'+esc(p.tariff)+(p.tariff==='Off-peak'?' · '+p.start+' – '+p.end:'')+' · Ready by '+p.ready+'</p>'+p.items.map(x=>'<div class="row"><b>'+esc(x.room)+'</b>'+x.role+(x.role==='Heating'?' · '+x.emitter:'')+'<small>'+esc(x.id)+'</small></div>').join(''),'Back','Save and observe')
+ $('back').onclick=plan;$('next').onclick=()=>save(p)}
+}
+async function save(obj){
+ try{const r=await fetch('./setup',{method:'POST',headers:{'Content-Type':'application/json','X-Acorn':data.csrf},body:JSON.stringify({...obj,version:data.version})})
+ if(r.status===409)return msg.textContent='Another session changed this profile. Reload before editing.'
+ if(!r.ok)throw Error()
+ await load()}catch{msg.textContent='Could not save. Refresh and check for device or profile changes.'}
+}
+function monitor(){
+ page('OBSERVATION &nbsp; / &nbsp; '+data.history.length+' SAMPLES','Your home at a glance','<p>'+summary(p.items)+'</p>Refresh for current readings. A reported target doesn’t prove the device accepts commands.',p.items.map((x,i)=>{
+ let d=rows.find(a=>a.id===x.id&&a.roles.includes(x.role)),v=data.history.map(h=>h.values[i]).filter(Number.isFinite)
+ return '<div class="row"><div class="name"><b>'+esc(x.room)+'</b><small>'+x.role+' · '+esc(x.id)+'</small></div><div>'+(d?stamp(d)+d.now+'°C · Target '+d.target+'°C<small>Reported '+esc(d.reported?new Date(d.reported).toLocaleString():'time unknown')+'</small>':'Check connection')+'</div><small>'+v.length+' usable · '+(data.history.length-v.length)+' missing'+(v.length?'<br>'+Math.min(...v)+' – '+Math.max(...v)+'°C':'')+'</small></div>'
+ }).join('')+'<details><summary>Local data</summary><p>Exports include room names and entity IDs.</p><button id="export">Export profile</button> <button id="reset">Clear profile and samples</button></details>','Edit setup','Refresh')
+ if(data.model)$('view').querySelector('article').insertAdjacentHTML('afterend',enginePanel())
+ $('back').onclick=map;$('next').onclick=load
+ $('reset').onclick=()=>{if(confirm('Remove the local profile and readings?'))save({reset:true})}
+ $('export').onclick=()=>{const a=document.createElement('a');a.download='acorn-profile.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data.profile,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+}
+load()
+</script></html>
