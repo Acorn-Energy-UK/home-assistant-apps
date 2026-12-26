@@ -1,0 +1,21 @@
+name: Acorn pilot checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test test.mjs ui.test.mjs engine.test.mjs
+      - run: docker build --tag acorn-pilot acorn
+      - run: docker run --rm acorn-pilot node --check server.mjs
+      - name: Confirm missing HA credentials block startup
+        run: |
+          if timeout 10 docker run --rm acorn-pilot > startup.log 2>&1; then exit 1; fi
+          grep -F "Home Assistant API access required" startup.log
