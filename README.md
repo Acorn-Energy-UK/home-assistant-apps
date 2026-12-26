@@ -1,9 +1,24 @@
-# Acorn Energy Setup 0.3.0 · engineering preview
+# Acorn Energy Setup · 0.3.0 pilot
 
-For a local HA OS pilot copy the acorn directory to /local_apps/acorn using Terminal & SSH or the local_apps share. Older hosts may call the directory /addons. Use the local apps directory already mounted by Supervisor. In the app store choose Check for updates, select Acorn Energy Setup under Local apps, install, start and open the web interface. Allow time for the local image build. See acorn/DOCS.md. No host port is exposed.
+Discover heating, cooling and hot water devices in Home Assistant, match them to rooms and check temperature readings. If your home already runs an Acorn engine, you can also view its forecasts.
 
-For distribution host the contents of this folder at the root of an approved Git repository. Add that URL in the Home Assistant app store repositories menu. The zip itself is not a repository URL. Do not distribute until verified on clean HA OS installations.
+**Observation only.** This app leaves your existing schedules and controllers in charge. It sends no device commands and cannot control your battery. The optimisation engine is separate.
 
-Run node --test test.mjs ui.test.mjs engine.test.mjs with Node 24. No npm dependencies. The UI harness exercises form handlers without a browser. Docker builds use the official Node base. Test on amd64 and aarch64, ingress authentication, upgrade, backup restore, lost connectivity, renamed devices and removal before release. Review the broad Core permission and restrict the panel to trusted households.
+## Install on Home Assistant OS
 
-This is a local onboarding and observation app. It reads forecasts from an existing Acorn engine through Home Assistant. It does not include the proprietary planner, sign-in, payment or device drivers. Local preferences do not update engine schedules. No battery control is included. Do not install this preview expecting it to optimise a new home on its own.
+[![Add the Acorn Energy repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAcorn-Energy-UK%2Fhome-assistant-apps)
+
+1. Select the button above and confirm **Add** in your Home Assistant instance. Alternatively, add https://github.com/Acorn-Energy-UK/home-assistant-apps under **Settings → Apps → Install app → Repositories**.
+2. Choose [Acorn Energy Setup](https://my.home-assistant.io/redirect/supervisor_app/?app=3b7ae615_acorn_setup) and select **Install**. Allow time for the first build.
+3. Select **Start**, then **Open Web UI**. Select **Suggest matches** and check each device, room and emitter. Separate shared cooling rooms with a comma.
+4. Review your preferences and any engine mappings, then choose **Save and observe**. Refresh after five minutes to check your first readings.
+
+## Compatibility and privacy
+
+This pilot targets amd64 and aarch64 with Celsius temperatures. Connect equipment to Home Assistant first. A successful match does not prove a device can accept commands. See the [setup and troubleshooting guide](acorn/DOCS.md) for limitations, missing data and removal.
+
+Home Assistant grants broad Core API access. The app uses fixed read-only queries and keeps its profile and rolling seven-day sample history locally. Only give trusted people access. No separate network port is exposed.
+
+## Development
+
+Run `node --test test.mjs ui.test.mjs engine.test.mjs` with Node 24. The GitHub workflow runs the tests and builds the app image.
