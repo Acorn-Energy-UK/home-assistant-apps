@@ -52,3 +52,5 @@ test('ingress access, save, conflicts, outages, restart, reset',async t=>{
  assert.equal((await b.post(d.csrf,{version:1,reset:true})).status,200)
  assert.equal((await (await b.get()).json()).profile,null)
 })
+
+import './commissioning.test.mjs'
