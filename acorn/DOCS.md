@@ -20,7 +20,7 @@ The Supervisor grants broad Core access. This build reads configuration with GET
 
 The pilot excludes readings from suggestions and history if Home Assistant last reported over 30 minutes ago, the reporting time is missing or the clock is more than two minutes ahead. Slow integrations can trigger this warning even while healthy. The timestamp reflects Home Assistant reporting, which may repeat a cached device reading. A missing sample is never treated as zero. Retention is trimmed on each sample. Offline time is not backfilled.
 
-If a device is excluded, check the integration, units, mode, measured temperature and target. Range-only targets need another adapter. Refresh if another session saved changes. Reconfiguring starts fresh history. Stop or uninstall the app to end sampling. Restore a Home Assistant backup to recover deleted samples.
+If a device is excluded, check the integration, units, mode, measured temperature and target. For supported dual-limit thermostats select one primary role. Heating uses the low limit and cooling the high limit. Refresh if another session saved changes. Only new or changed mappings start fresh history. Stop or uninstall the app to end sampling. Restore a Home Assistant backup to recover deleted samples.
 
 
 ## Review imported schedules
@@ -29,4 +29,11 @@ After saving the profile, open Read programmes. Check every match, choose any mi
 
 Home Assistant schedule helpers need weekly blocks with a numeric acorn_target, temperature or target_temperature field. The pilot accepts 5 to 35°C and whole-minute times. Uncovered intervals have no invented setback. The importer can recognise area or room names followed by _heat or _cool, with an optional acorn_week_ prefix. One shared cooler uses one schedule. A cylinder needs a time_program_dhw attribute with weekday lists of start_time and end_time in minutes. The native timer is separate from a ready-by target. Missing and ambiguous sources require review. The pilot reads up to 128 schedule helpers. It does not read manufacturer cloud accounts.
 
-The commissioning panel requires 2,016 usable five-minute buckets in its rolling window and a recent reading for each selected device. Older samples may lack target evidence. Distinct reported targets are observations only. A device can retain its Home Assistant ID after replacement, so review bindings and clear the profile before recommissioning replacement equipment. The simulation tests do not exercise hardware. This build never enables physical tests or takeover.
+The commissioning panel requires 2,016 usable five-minute buckets in its rolling window and a recent reading for each selected device. Older samples may lack target evidence. Distinct reported targets are observations only. The app records a local fingerprint of the Home Assistant registry device ID when available. Existing profiles adopt the first healthy identity during migration. A changed registry ID pauses that device until you review it. Replacements that reuse both IDs or lack a registry identity cannot be detected reliably. Manually remove and re-add such devices before relying on new evidence. The simulation tests do not exercise hardware. This build never enables physical tests or takeover.
+
+
+## Compatibility checks in 0.5.0
+
+Home Assistant must expose a recent Celsius reading and a numeric target for each selected role. A supported low and high target pair can also be used with a compatible climate mode. A reversible unit with no clear primary role needs a choice. Existing heating and cooling schedules continue as before. The installer cannot pair equipment directly or certify native fallback.
+
+If a previously selected device stops reporting, leave Keep selected. Its history remains within the rolling week. Other rooms continue sampling. Restoring its connection with the same identity resumes collection. Rescanning cannot recreate missing intervals. Removing a device, changing the mapped room, role, emitter or registry identity clears the affected column. For the final device, Clear profile removes all local history. Exported profiles can include registry fingerprints and room names. Keep them private.

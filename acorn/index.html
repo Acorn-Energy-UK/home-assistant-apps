@@ -36,29 +36,43 @@ async function load(){
 }
 function map(){
  const bad=data.devices.filter(d=>d.reason)
- const choices=suggest(rows)
- const dropped=p.items.filter(a=>!rows.some(d=>d.id===a.id))
- page('01 / 03 &nbsp; EQUIPMENT','Match devices to rooms','<p>Check the room and purpose of each device. For a shared air conditioner, enter both rooms separated by a comma.</p><strong>'+rows.length+' candidates</strong><strong>'+bad.length+' excluded</strong>',
- (dropped.length?'<p class="warn">Unavailable selections will be removed if you save: '+dropped.map(x=>esc(x.room)).join(', ')+'</p>':'')+
+ const dropped=p.items.filter(a=>!rows.some(d=>d.id===a.id&&d.quality==='Recent'&&d.roles.includes(a.role)))
+ const locked=new Set(dropped.map(x=>x.id))
+ const changed=p.items.filter(x=>x.binding&&rows.some(d=>d.id===x.id&&d.binding!==x.binding))
+ const visible=rows.filter(d=>!locked.has(d.id)&&d.quality==='Recent')
+ const choices=suggest(visible)
+ const stale=rows.filter(d=>d.quality!=='Recent')
+ const conflicts=visible.filter(d=>d.suggest&&!choices.includes(d))
+ const manual=visible.filter(d=>!d.suggest)
+ const explain=conflicts.length?'<p class="warn">Possible duplicates · '+conflicts.map(d=>esc(d.name)).join(', ')+'. Choose one source for each room and role.</p>':''
+ page('01 / 03 &nbsp; EQUIPMENT','Match devices to rooms','<p>Check the room and purpose of each device. For a shared air conditioner, enter both rooms separated by a comma.</p><strong>'+visible.length+' available</strong><strong>'+bad.length+' excluded</strong>',
+ explain+'<p>'+choices.length+' suggested · '+manual.length+' need a role or area · '+stale.length+' waiting for fresh readings</p>'+
+ (changed.length?'<p class="warn">Device identity changed. Verify the replacement before saving. '+changed.map(x=>esc(x.room)).join(', ')+'</p>':'')+
+ (dropped.length?'<p>Temporarily unavailable devices stay linked and resume when healthy. Untick only to remove.</p>'+dropped.map((x,i)=>'<label><input type="checkbox" id="keep'+i+'" checked> Keep '+esc(x.room)+' · '+esc(x.role)+'</label>').join(''):'')+
+ stale.map(d=>'<p class="warn">'+esc(d.name)+' · '+esc(d.quality)+'. Refresh the integration and rescan.</p>').join('')+
  '<div class="tool"><b id="total"></b><button id="suggestions">Suggest '+choices.length+' matches</button></div><small>Suggestions use room assignments and operating modes. Check each match and choose the heating type.</small>'+
- rows.map((d,i)=>{
+ visible.map((d,i)=>{
  const a=p.items.find(x=>x.id===d.id)||{}
- return '<div class="row"><div class="name"><div class="tag">'+esc(d.brand)+'</div><b>'+esc(d.name)+'</b> · '+d.now+'°C<small>'+esc(d.id)+'</small>'+stamp(d)+'</div><label>Use for<select id="r'+i+'">'+options(['Skip',...d.roles],a.role)+'</select></label><label id="box'+i+'">Room or cylinder<input maxlength="100" id="n'+i+'" value="'+esc(a.room||d.name)+'"></label><label id="emit'+i+'">Emitter<select id="e'+i+'">'+options(['UFH','Radiator','Air','Other'],a.emitter||'Other')+'</select></label></div>'
+ return '<div class="row"><div class="name"><div class="tag">'+esc(d.brand)+'</div><b>'+esc(d.name)+'</b> · '+d.now+'°C<small>'+esc(d.id)+'</small>'+stamp(d)+(d.range?'<small>Separate limits · choose one primary role</small>':d.roles.length>1&&!d.suggest?'<small>Choose heating or cooling</small>':!d.area?'<small>Confirm the room</small>':'')+'</div><label>Use for<select id="r'+i+'">'+options(['Skip',...d.roles],a.role)+'</select></label><label id="box'+i+'">Room or cylinder<input maxlength="100" id="n'+i+'" value="'+esc(a.room||d.name)+'"></label><label id="emit'+i+'">Emitter<select id="e'+i+'">'+options(['UFH','Radiator','Air','Other'],a.emitter||'Other')+'</select></label></div>'
  }).join('')+'<details><summary>'+bad.length+' excluded · See why</summary>'+bad.map(d=>'<p>'+esc(d.id)+'<small>'+esc(d.reason)+'</small></p>').join('')+'</details><p>Missing equipment? Add its integration in Home Assistant, then rescan. Rescanning discards unsaved edits.</p>',data.profile?'Cancel':'Rescan','Continue')
- function count(){ $('total').textContent=rows.filter((d,i)=>$('r'+i).value!=='Skip').length+' selected' }
+ function count(){ $('total').textContent=(visible.filter((d,i)=>$('r'+i).value!=='Skip').length+dropped.filter((x,i)=>$('keep'+i).checked).length)+' selected' }
+ dropped.forEach((x,i)=>$('keep'+i).onchange=count)
+ count()
  $('suggestions').onclick=()=>{
-  rows.forEach((d,i)=>{const role=$('r'+i);if(role.value==='Skip'&&choices.includes(d)){role.value=d.suggest;role.onchange()}})
+  visible.forEach((d,i)=>{const role=$('r'+i);if(role.value==='Skip'&&choices.includes(d)){role.value=d.suggest;role.onchange()}})
  }
- rows.forEach((d,i)=>{let el=$('r'+i);el.onchange=()=>{count();$('box'+i).style.display=el.value==='Skip'?'none':'grid';$('emit'+i).style.display=el.value==='Heating'?'grid':'none'};el.onchange()})
+ visible.forEach((d,i)=>{let el=$('r'+i);el.onchange=()=>{count();$('box'+i).style.display=el.value==='Skip'?'none':'grid';$('emit'+i).style.display=el.value==='Heating'?'grid':'none'};el.onchange()})
  $('back').onclick=load
  $('next').onclick=()=>{
- p.items=rows.map((d,i)=>({id:d.id,role:$('r'+i).value,room:$('n'+i).value.trim(),emitter:$('e'+i).value})).filter(x=>x.role!=='Skip')
+ if(changed.length&&!confirm('Confirm the replacement devices for '+changed.map(x=>x.room).join(', ')+' and restart observation for them?'))return
+ const selected=visible.map((d,i)=>({id:d.id,binding:d.binding,role:$('r'+i).value,room:$('n'+i).value.trim(),emitter:$('e'+i).value})).filter(x=>x.role!=='Skip').concat(dropped.filter((x,i)=>$('keep'+i).checked))
  const seen=new Set()
- if(!p.items.length)return msg.textContent='Choose at least one device.'
- for(const x of p.items)for(const s of x.room.split(',')){
+ if(!selected.length)return msg.textContent='Choose at least one device.'
+ for(const x of selected)for(const s of x.room.split(',')){
  let k=x.role+(x.role==='Cylinder'?'':s.trim().toLowerCase())
  if(!s.trim()||seen.has(k)||(x.role!=='Cooling'&&x.room.includes(',')))return msg.textContent='Check '+x.id+'. Use one cylinder and one device per role per room. Only cooling can be shared.'
  seen.add(k)}
+ p.items=selected
  plan()}
 }
 function enginePanel(){
@@ -92,7 +106,7 @@ function plan(){
   if(new Set(resolved).size!==resolved.length)return msg.textContent='Each engine room can be used only once.'
   p.links=selected.filter(x=>x.id!=='Automatic')
  }else p.links=(p.links||[]).filter(x=>labels.includes(x.label))
- page('03 / 03 &nbsp; REVIEW','Start observing?','Every five minutes Acorn stores a temperature sample locally for up to seven days. Changing the profile starts a new history.','<h3>'+summary(p.items)+'</h3><p>'+esc(p.tariff)+(p.tariff==='Off-peak'?' · '+p.start+' – '+p.end:'')+' · Ready by '+p.ready+'</p>'+p.items.map(x=>'<div class="row"><b>'+esc(x.room)+'</b>'+x.role+(x.role==='Heating'?' · '+x.emitter:'')+'<small>'+esc(x.id)+'</small></div>').join(''),'Back','Save and observe')
+ page('03 / 03 &nbsp; REVIEW','Start observing?','Every five minutes Acorn stores a temperature sample locally for up to seven days. Unchanged devices keep their history. New and remapped devices start fresh.','<h3>'+summary(p.items)+'</h3><p>'+esc(p.tariff)+(p.tariff==='Off-peak'?' · '+p.start+' – '+p.end:'')+' · Ready by '+p.ready+'</p>'+p.items.map(x=>'<div class="row"><b>'+esc(x.room)+'</b>'+x.role+(x.role==='Heating'?' · '+x.emitter:'')+'<small>'+esc(x.id)+'</small></div>').join(''),'Back','Save and observe')
  $('back').onclick=plan;$('next').onclick=()=>save(p)}
 }
 async function save(obj){
@@ -103,7 +117,7 @@ async function save(obj){
 }
 function commissioningPanel(c){
  if(!c)return ''
- return '<article><h2>Commissioning</h2><p>'+(c.review?'Ready for manual review':'Collecting seven days of readings')+' · Observation only</p><details><summary>Equipment evidence</summary>'+c.rows.map((r,i)=>'<p>'+esc(p.items[i].room)+' · '+esc(p.items[i].role)+'<br>'+r.usable+' of 2,016 intervals · '+r.changes+' observed target changes · '+(r.recent?'recent':'check sensor')+'</p>').join('')+'<small>Target changes do not prove physical response or restoration. No equipment commands are enabled.</small></details><h2>Weekly programmes</h2><p>Read Home Assistant schedules and supported cylinder timers. Verify each match before exporting.</p><button id="importWeek">Read programmes</button><div id="weekly"></div></article>'
+ return '<article><h2>Commissioning</h2><p>'+(c.review?'Ready for manual review':'Collecting seven days of readings')+' · Observation only</p><details><summary>Equipment evidence</summary>'+c.rows.map((r,i)=>'<p>'+esc(p.items[i].room)+' · '+esc(p.items[i].role)+'<br>'+r.usable+' of 2,016 intervals · '+r.changes+' observed target changes · '+(r.review?'ready for review':r.recent?'observing':'check sensor')+'</p>').join('')+'<small>Target changes do not prove physical response or restoration. No equipment commands are enabled.</small></details><h2>Weekly programmes</h2><p>Read Home Assistant schedules and supported cylinder timers. Verify each match before exporting.</p><button id="importWeek">Read programmes</button><div id="weekly"></div></article>'
 }
 function timeLabel(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 async function importWeek(choices={}){
@@ -133,10 +147,17 @@ async function importWeek(choices={}){
  }catch{box.textContent='Could not read this week. Refresh the profile and check the Schedule integration.'}
 }
 
+function compatibility(devices,items){
+ const healthy=items.filter(x=>devices.some(d=>d.id===x.id&&!d.reason&&d.roles.includes(x.role)&&d.quality==='Recent'&&(!x.binding||d.binding===x.binding))).length
+ const waiting=items.length-healthy
+ return '<p>'+healthy+' of '+items.length+' devices reporting'+(waiting?' · '+waiting+' need attention. Healthy devices continue recording.':'')+'</p>'
+}
 function monitor(){
- page('OBSERVATION &nbsp; / &nbsp; '+data.history.length+' SAMPLES','Your home at a glance','<p>'+summary(p.items)+'</p>Refresh for current readings. A reported target doesn’t prove the device accepts commands.',p.items.map((x,i)=>{
- let d=rows.find(a=>a.id===x.id&&a.roles.includes(x.role)),v=data.history.map(h=>h.values[i]).filter(Number.isFinite)
- return '<div class="row"><div class="name"><b>'+esc(x.room)+'</b><small>'+x.role+' · '+esc(x.id)+'</small></div><div>'+(d?stamp(d)+d.now+'°C · Target '+d.target+'°C<small>Reported '+esc(d.reported?new Date(d.reported).toLocaleString():'time unknown')+'</small>':'Check connection')+'</div><small>'+v.length+' usable · '+(data.history.length-v.length)+' missing'+(v.length?'<br>'+Math.min(...v)+' – '+Math.max(...v)+'°C':'')+'</small></div>'
+ page('OBSERVATION &nbsp; / &nbsp; '+data.history.length+' SAMPLES','Your home at a glance','<p>'+summary(p.items)+'</p>'+compatibility(data.devices,p.items)+'Refresh for current readings. A reported target doesn’t prove the device accepts commands.',p.items.map((x,i)=>{
+ const raw=data.devices.find(a=>a.id===x.id)
+ const help=!raw?'Missing from Home Assistant. Check the integration or renamed entity.':raw.reason||(x.binding&&x.binding!==raw.binding?'Device identity changed. Review the replacement in Edit setup.':raw.quality!=='Recent'?raw.quality+' · waiting for a current reading':'Check the selected role in Edit setup.')
+ let d=rows.find(a=>a.id===x.id&&a.roles.includes(x.role)&&a.quality==='Recent'&&(!x.binding||x.binding===a.binding)),v=data.history.map(h=>h.values[i]).filter(Number.isFinite)
+ return '<div class="row"><div class="name"><b>'+esc(x.room)+'</b><small>'+x.role+' · '+esc(x.id)+'</small></div><div>'+(d?stamp(d)+d.now+'°C · Target '+(d.targets?.[x.role]??d.target)+'°C<small>Reported '+esc(d.reported?new Date(d.reported).toLocaleString():'time unknown')+'</small>':esc(help))+'</div><small>'+v.length+' usable · '+(data.history.length-v.length)+' missing'+(v.length?'<br>'+Math.min(...v)+' – '+Math.max(...v)+'°C':'')+'</small></div>'
  }).join('')+commissioningPanel(data.commission)+'<details><summary>Local data</summary><p>Exports include room names and entity IDs.</p><button id="export">Export profile</button> <button id="reset">Clear profile and samples</button></details>','Edit setup','Refresh')
  if(data.commission)$('importWeek').onclick=()=>importWeek()
  if(data.model)$('view').querySelector('article').insertAdjacentHTML('afterend',enginePanel())

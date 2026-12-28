@@ -1,3 +1,10 @@
+# 0.5.0 • Equipment compatibility preview
+
+- Explain unavailable readings, duplicate room candidates and devices needing a role.
+- Retain existing offline mappings and preserve unrelated device history on edits.
+- Recognise dual-limit thermostats and flag changed registry identities.
+- Show review progress independently for each device. No equipment commands.
+
 # 0.4.0 • Engineering preview
 
 - Read weekly schedules in a separate review step. Support heating, cooling, and native hot water windows.
