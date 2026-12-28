@@ -101,11 +101,44 @@ async function save(obj){
  if(!r.ok)throw Error()
  await load()}catch{msg.textContent='Could not save. Refresh and check for device or profile changes.'}
 }
+function commissioningPanel(c){
+ if(!c)return ''
+ return '<article><h2>Commissioning</h2><p>'+(c.review?'Ready for manual review':'Collecting seven days of readings')+' · Observation only</p><details><summary>Equipment evidence</summary>'+c.rows.map((r,i)=>'<p>'+esc(p.items[i].room)+' · '+esc(p.items[i].role)+'<br>'+r.usable+' of 2,016 intervals · '+r.changes+' observed target changes · '+(r.recent?'recent':'check sensor')+'</p>').join('')+'<small>Target changes do not prove physical response or restoration. No equipment commands are enabled.</small></details><h2>Weekly programmes</h2><p>Read Home Assistant schedules and supported cylinder timers. Verify each match before exporting.</p><button id="importWeek">Read programmes</button><div id="weekly"></div></article>'
+}
+function timeLabel(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+async function importWeek(choices={}){
+ const box=$('weekly')
+ box.textContent='Reading schedules…'
+ try{
+  const response=await fetch('./programmes',{method:'POST',headers:{'Content-Type':'application/json','X-Acorn':data.csrf},body:JSON.stringify({version:data.version,choices})})
+  if(!response.ok)throw Error()
+  const result=await response.json()
+  if(box!==$('weekly'))return
+  const rows=result.rows
+  const ok=rows.length&&rows.every(r=>!r.error)
+  box.innerHTML=rows.map((r,i)=>{
+   const picker=r.role==='Cylinder'?'<small>Native timer only. The ready time and optimiser plan are separate.</small>':'<select id="source'+i+'" aria-label="Schedule for '+esc(r.room)+'"><option value="">Automatic match</option>'+options(result.ids,r.selected)+'</select>'
+   const week=r.error?'<small class="warn">'+esc(r.error)+'</small>':'<details><summary>'+r.count+' periods'+(r.gaps?' · '+r.gaps+' uncovered intervals':'')+'</summary>'+Object.entries(r.plan).map(([day,periods])=>'<p>'+esc(day)+'<br>'+periods.map(([a,b,t])=>timeLabel(a)+'–'+timeLabel(b)+(t===null?'':' · '+esc(t)+'°C')).join('<br>')+'</p>').join('')+'</details>'
+   return '<h3>'+esc(r.room)+' · '+esc(r.role)+'</h3>'+picker+week
+  }).join('')+'<p>Uncovered intervals have no assumed target. No timers are changed.</p><button id="recheck">Recheck selections</button> '+(ok?'<button id="downloadWeek">Export reviewed draft</button>':'')
+  const selected=()=>Object.fromEntries(rows.flatMap((r,i)=>r.role!=='Cylinder'&&$('source'+i).value?[[r.id,$('source'+i).value]]:[]))
+  $('recheck').onclick=()=>importWeek(selected())
+  for(const [i,r] of rows.entries())if(r.role!=='Cylinder')$('source'+i).onchange=()=>{if(ok)$('downloadWeek').disabled=true}
+  if(ok)$('downloadWeek').onclick=()=>{
+   const link=document.createElement('a')
+   link.download='acorn-week.json'
+   link.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,mode:'draft',battery:'external',clock:'home local minutes',at:result.at,rows},null,2)],{type:'application/json'}))
+   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+  }
+ }catch{box.textContent='Could not read this week. Refresh the profile and check the Schedule integration.'}
+}
+
 function monitor(){
  page('OBSERVATION &nbsp; / &nbsp; '+data.history.length+' SAMPLES','Your home at a glance','<p>'+summary(p.items)+'</p>Refresh for current readings. A reported target doesn’t prove the device accepts commands.',p.items.map((x,i)=>{
  let d=rows.find(a=>a.id===x.id&&a.roles.includes(x.role)),v=data.history.map(h=>h.values[i]).filter(Number.isFinite)
  return '<div class="row"><div class="name"><b>'+esc(x.room)+'</b><small>'+x.role+' · '+esc(x.id)+'</small></div><div>'+(d?stamp(d)+d.now+'°C · Target '+d.target+'°C<small>Reported '+esc(d.reported?new Date(d.reported).toLocaleString():'time unknown')+'</small>':'Check connection')+'</div><small>'+v.length+' usable · '+(data.history.length-v.length)+' missing'+(v.length?'<br>'+Math.min(...v)+' – '+Math.max(...v)+'°C':'')+'</small></div>'
- }).join('')+'<details><summary>Local data</summary><p>Exports include room names and entity IDs.</p><button id="export">Export profile</button> <button id="reset">Clear profile and samples</button></details>','Edit setup','Refresh')
+ }).join('')+commissioningPanel(data.commission)+'<details><summary>Local data</summary><p>Exports include room names and entity IDs.</p><button id="export">Export profile</button> <button id="reset">Clear profile and samples</button></details>','Edit setup','Refresh')
+ if(data.commission)$('importWeek').onclick=()=>importWeek()
  if(data.model)$('view').querySelector('article').insertAdjacentHTML('afterend',enginePanel())
  $('back').onclick=map;$('next').onclick=load
  $('reset').onclick=()=>{if(confirm('Remove the local profile and readings?'))save({reset:true})}

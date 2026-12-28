@@ -1,3 +1,5 @@
+import {inventoryTemplate,match,loadWeeks} from './programmes.mjs'
+import {adapter,evidence} from './commission.mjs'
 import http from 'node:http'
 import {engineTemplate,forecasts,bindings} from './engine.mjs'
 import fs from 'node:fs'
@@ -77,10 +79,10 @@ export function app(folder,source=discover,peer='172.30.32.2',engine=source===di
   if(version!==data.version)return
   const values=data.profile.items.map(i=>{
    const d=devices.find(x=>x.id===i.id)
-   return d&&!d.reason&&d.quality==='Recent'&&d.roles.includes(i.role)?d.now:null
+   return adapter(d,i.role)?.measured??null
   })
   const at=Date.now()
-  persist({...data,history:[...data.history.filter(h=>h.at>at-604800000),{at,values}].slice(-2016)})
+  persist({...data,history:[...data.history.filter(h=>h.at>at-604800000),{at,values,targets:data.profile.items.map(i=>adapter(devices.find(d=>d.id===i.id),i.role)?.target??null)}].slice(-2016)})
  }
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
@@ -91,6 +93,23 @@ export function app(folder,source=discover,peer='172.30.32.2',engine=source===di
   if(req.url==='/'&&req.method==='GET'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
    return res.end(fs.readFileSync(new URL('index.html',import.meta.url)))
+  }
+  if(req.url==='/programmes'&&req.method==='POST'){
+   if(req.headers['x-acorn']!==csrf||req.headers['content-type']!=='application/json')return reply(403,{})
+   if(!data.profile)return reply(409,{})
+   try{
+    let body='';req.setEncoding('utf8')
+    for await(const chunk of req){body+=chunk;if(body.length>32768)return reply(413,{})}
+    const {version,choices={}}=JSON.parse(body)
+    if(version!==data.version)return reply(409,{})
+    const raw=await read('template',inventoryTemplate)
+    const inv=typeof raw==='string'?JSON.parse(raw):raw
+    const weeks=await loadWeeks(inv)
+    if(version!==data.version)return reply(409,{})
+    if(Object.values(choices).some(id=>!inv.ids.includes(id)))return reply(400,{})
+    const rows=match(data.profile.items,inv,weeks,choices)
+    return reply(200,{at:Date.now(),ids:inv.ids,rows,control:false})
+   }catch{return reply(503,{})}
   }
   if(req.url!=='/setup')return reply(404,{})
   if(req.method==='POST'){
@@ -111,7 +130,7 @@ export function app(folder,source=discover,peer='172.30.32.2',engine=source===di
    const [devices,raw]=await Promise.all([source(),Promise.resolve().then(engine).catch(()=>null)])
    let model=forecasts(null)
    try{model=forecasts(raw,data.profile)}catch{}
-   return reply(200,{...data,history:data.history.filter(h=>h.at>Date.now()-604800000),csrf,devices,model})
+   return reply(200,{...data,history:data.history.filter(h=>h.at>Date.now()-604800000),csrf,devices,model,commission:data.profile?evidence(data.profile.items,devices,data.history):null})
   }catch{return reply(503,{})}
  })
  return {server,sample}

@@ -16,8 +16,17 @@ The monitor shows temperatures and targets one, three and six hours from issuanc
 
 ## Privacy and recovery
 
-The Supervisor grants broad Core access. This build reads configuration with GET and submits a fixed read-only template to Home Assistant by POST to retrieve climate and water heater attributes, room, manufacturer and integration. It has no service-call route. It stores the profile and up to 2,016 samples in /data/setup.json and uses no third-party services. Restrict access to trusted users. Profile exports and backups can identify rooms. Clear local data from the monitor before transferring a device. Old backups may retain data.
+The Supervisor grants broad Core access. This build reads configuration with GET and submits a fixed read-only template to Home Assistant by POST to retrieve climate and water heater attributes, room, manufacturer and integration. The weekly review also reads schedule IDs, area IDs and supported water heater programmes through a fixed template. Its only Home Assistant service request is schedule.get_schedule. It reads all weekly helper programmes in batches, then returns schedule IDs and matched time blocks locally. Trusted users can inspect other schedules through the picker. It stores the profile and up to 2,016 samples in /data/setup.json and uses no third-party services. Restrict access to trusted users. Profile exports and backups can identify rooms. Clear local data from the monitor before transferring a device. Old backups may retain data.
 
 The pilot excludes readings from suggestions and history if Home Assistant last reported over 30 minutes ago, the reporting time is missing or the clock is more than two minutes ahead. Slow integrations can trigger this warning even while healthy. The timestamp reflects Home Assistant reporting, which may repeat a cached device reading. A missing sample is never treated as zero. Retention is trimmed on each sample. Offline time is not backfilled.
 
 If a device is excluded, check the integration, units, mode, measured temperature and target. Range-only targets need another adapter. Refresh if another session saved changes. Reconfiguring starts fresh history. Stop or uninstall the app to end sampling. Restore a Home Assistant backup to recover deleted samples.
+
+
+## Review imported schedules
+
+After saving the profile, open Read programmes. Check every match, choose any missing sources and press Recheck selections. Export the draft locally if desired. Nothing is applied. Profile and draft exports contain identifiers. Reopening the importer reads fresh data and requires reviewing any manual choices again.
+
+Home Assistant schedule helpers need weekly blocks with a numeric acorn_target, temperature or target_temperature field. The pilot accepts 5 to 35°C and whole-minute times. Uncovered intervals have no invented setback. The importer can recognise area or room names followed by _heat or _cool, with an optional acorn_week_ prefix. One shared cooler uses one schedule. A cylinder needs a time_program_dhw attribute with weekday lists of start_time and end_time in minutes. The native timer is separate from a ready-by target. Missing and ambiguous sources require review. The pilot reads up to 128 schedule helpers. It does not read manufacturer cloud accounts.
+
+The commissioning panel requires 2,016 usable five-minute buckets in its rolling window and a recent reading for each selected device. Older samples may lack target evidence. Distinct reported targets are observations only. A device can retain its Home Assistant ID after replacement, so review bindings and clear the profile before recommissioning replacement equipment. The simulation tests do not exercise hardware. This build never enables physical tests or takeover.

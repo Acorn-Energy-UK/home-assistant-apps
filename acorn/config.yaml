@@ -1,6 +1,6 @@
 name: Acorn Energy Setup
 slug: acorn_setup
-version: "0.3.0"
+version: "0.4.0"
 description: Check heating, cooling and hot water compatibility and observe room temperatures locally.
 arch: [amd64, aarch64]
 startup: application
