@@ -1,4 +1,4 @@
-# Acorn Energy Setup · 0.4.0 pilot
+# Acorn Energy Setup · 0.5.0 pilot
 
 Discover heating, cooling and hot water devices in Home Assistant, match them to rooms and check temperature readings. If your home already runs an Acorn engine, you can also view its forecasts.
 
@@ -12,7 +12,7 @@ Discover heating, cooling and hot water devices in Home Assistant, match them to
 2. Choose [Acorn Energy Setup](https://my.home-assistant.io/redirect/supervisor_app/?app=3b7ae615_acorn_setup) and select **Install**. Allow time for the first build.
 3. Select **Start**, then **Open Web UI**. Select **Suggest matches** and check each device, room and emitter. Separate shared cooling rooms with a comma.
 4. Review your preferences and any engine mappings, then choose **Save and observe**. Refresh after five minutes to check your first readings.
-5. Select **Read programmes** to review weekly temperatures and native cylinder timers. Check each match before exporting a draft. Importing does not change any timer.
+5. Select **Read programmes** to review weekly temperatures and native cylinder timers. Check each match before exporting a draft. Unavailable devices retain their selections unless you remove them. Importing does not change any timer.
 
 ## Compatibility and privacy
 
