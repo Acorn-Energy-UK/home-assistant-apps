@@ -23,3 +23,5 @@ Home Assistant grants broad Core API access. The app uses fixed read-only querie
 ## Development
 
 Run `node --test test.mjs *.test.mjs` with Node 24. The GitHub workflow runs the tests and builds the app image.
+
+For the latest test and image build results, see [Acorn pilot checks](https://github.com/Acorn-Energy-UK/home-assistant-apps/actions/workflows/test.yml).
