@@ -1,3 +1,4 @@
+import {observe,diagnostic} from './plugins.mjs'
 import {inventoryTemplate,match,loadWeeks} from './programmes.mjs'
 import {adapter,evidence} from './commission.mjs'
 import http from 'node:http'
@@ -36,7 +37,7 @@ export function scan(states,unit='°C',now=Date.now()){
   const brand=x.brand||x.integration||'Unidentified'
   const name=water?'Hot water':area||a.friendly_name||id.split('.')[1].replaceAll('_',' ')
   const suggest=water?'Cylinder':x.integration==='wundasmart'?'Heating':x.integration==='melcloud_home'?'Cooling':roles.length===1?roles[0]:null
-  return {id,name,area,brand,roles,reason,quality,binding,targets,range:useRange,now:finite(a.current_temperature)?a.current_temperature:null,target:useRange?null:finite(a.temperature)?a.temperature:null,reported,
+  return {id,name,area,brand,integration:x.integration,roles,reason,quality,binding,targets,range:useRange,now:finite(a.current_temperature)?a.current_temperature:null,target:useRange?null:finite(a.temperature)?a.temperature:null,reported,
    suggest:!reason&&quality==='Recent'&&(area||water)&&roles.includes(suggest)?suggest:null}
  })
 }
@@ -105,7 +106,8 @@ export function app(folder,source=discover,peer='172.30.32.2',engine=source===di
    return adapter(d,i.role,i.binding)?.measured??null
   })
   const at=Date.now()
-  persist({...data,profile,history:[...data.history.filter(h=>h.at>at-604800000),{at,values,targets:data.profile.items.map(i=>adapter(devices.find(d=>d.id===i.id),i.role,i.binding)?.target??null)}].slice(-2016)})
+  const plugins=observe(profile.items,devices,data.plugins,at)
+  persist({...data,plugins,profile,history:[...data.history.filter(h=>h.at>at-604800000),{at,values,targets:data.profile.items.map(i=>adapter(devices.find(d=>d.id===i.id),i.role,i.binding)?.target??null)}].slice(-2016)})
  }
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
@@ -153,7 +155,7 @@ export function app(folder,source=discover,peer='172.30.32.2',engine=source===di
    const [devices,raw]=await Promise.all([source(),Promise.resolve().then(engine).catch(()=>null)])
    let model=forecasts(null)
    try{model=forecasts(raw,data.profile)}catch{}
-   return reply(200,{...data,history:data.history.filter(h=>h.at>Date.now()-604800000),csrf,devices,model,commission:data.profile?evidence(data.profile.items,devices,data.history):null})
+   return reply(200,{...data,history:data.history.filter(h=>h.at>Date.now()-604800000),csrf,devices,model,diagnostic:diagnostic(data.plugins||[]),commission:data.profile?evidence(data.profile.items,devices,data.history):null})
   }catch{return reply(503,{})}
  })
  return {server,sample}
