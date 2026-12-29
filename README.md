@@ -1,4 +1,4 @@
-# Acorn Energy Setup · 0.5.0 pilot
+# Acorn Energy Setup · 0.6.0 pilot
 
 Discover heating, cooling and hot water devices in Home Assistant, match them to rooms and check temperature readings. If your home already runs an Acorn engine, you can also view its forecasts.
 
@@ -22,4 +22,4 @@ Home Assistant grants broad Core API access. The app uses fixed read-only querie
 
 ## Development
 
-Run `node --test test.mjs ui.test.mjs engine.test.mjs` with Node 24. The GitHub workflow runs the tests and builds the app image.
+Run `node --test test.mjs *.test.mjs` with Node 24. The GitHub workflow runs the tests and builds the app image.
