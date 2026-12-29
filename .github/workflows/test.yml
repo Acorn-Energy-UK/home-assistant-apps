@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test test.mjs ui.test.mjs engine.test.mjs
+      - run: node --test test.mjs *.test.mjs
       - run: docker build --tag acorn-pilot acorn
       - run: docker run --rm acorn-pilot node --check server.mjs
       - name: Confirm missing HA credentials block startup

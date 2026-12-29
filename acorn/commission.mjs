@@ -1,10 +1,7 @@
+import {registry} from './plugins.mjs'
 // Read capability only. No transport or arbitrary service argument.
 export function adapter(device,role,binding){
- if(binding&&device?.binding!==binding)return null
- const target=device?.targets?.[role]??device?.target
- if(!device||!device.roles.includes(role)||device.reason||device.quality!=='Recent'||!Number.isFinite(device.now)||!Number.isFinite(target))return null
- if(role==='Cylinder'?!device.id.startsWith('water_heater.'):!device.id.startsWith('climate.'))return null
- return {kind:role==='Cylinder'?'water_heater':'climate',id:device.id,measured:device.now,target}
+ return registry.resolve(device,role,binding)
 }
 export function evidence(items,devices,history,now=Date.now()){
  const buckets=new Map()

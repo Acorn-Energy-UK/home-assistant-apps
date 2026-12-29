@@ -37,3 +37,13 @@ The commissioning panel requires 2,016 usable five-minute buckets in its rolling
 Home Assistant must expose a recent Celsius reading and a numeric target for each selected role. A supported low and high target pair can also be used with a compatible climate mode. A reversible unit with no clear primary role needs a choice. Existing heating and cooling schedules continue as before. The installer cannot pair equipment directly or certify native fallback.
 
 If a previously selected device stops reporting, leave Keep selected. Its history remains within the rolling week. Other rooms continue sampling. Restoring its connection with the same identity resumes collection. Rescanning cannot recreate missing intervals. Removing a device, changing the mapped room, role, emitter or registry identity clears the affected column. For the final device, Clear profile removes all local history. Exported profiles can include registry fingerprints and room names. Keep them private.
+
+## Adapter preview in 0.6.0
+
+The registry chooses a unique highest-priority reader by integration and role. The Wunda, MELCloud and myPyllant readers use the standard Home Assistant temperature fields. Other devices can use the generic Celsius climate and cylinder readers. This does not establish compatibility with manufacturer write APIs. Profiles cannot supply executable plugins. Battery, inverter and Predbat entities are excluded.
+
+A binding needs two distinct recent source reports to leave confirmation. A missing device, changed registry binding or stale report resets confirmation. The local API exposes a compact diagnostic and a replan suggestion on recovery. The separate optimiser is responsible for deciding whether it can act. A restart does not reset persisted evidence. Check the individual device readings before commissioning.
+
+This connector has no physical command transport. Keep equipment on its existing controller.
+
+Run the regression suite with Node 24 using `node --test test.mjs *.test.mjs`. Build from the acorn directory. Back up the app data before upgrading. To revert, restore the prior app and its matching data backup.

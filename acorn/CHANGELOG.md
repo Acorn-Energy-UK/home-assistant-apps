@@ -1,3 +1,10 @@
+# 0.6.0 · Adapter preview
+
+- Match supported equipment using the integration and advertised roles.
+- Require two distinct reports after a loss of readings.
+- Show outstanding confirmations and keep the battery external.
+- Keep device control and commissioning simulations outside the public app.
+
 # 0.5.0 • Equipment compatibility preview
 
 - Explain unavailable readings, duplicate room candidates and devices needing a role.
